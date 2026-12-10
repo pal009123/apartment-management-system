@@ -10,7 +10,7 @@ import {
   Users,
   Wrench
 } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 import NotificationBell from "./NotificationBell";
@@ -19,6 +19,12 @@ import StatusBadge from "./StatusBadge";
 export default function Layout() {
   const { user, logout } = useAuth();
   const { liveBanner } = useNotifications();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate("/login", { replace: true });
+  }
 
   const navItems = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "staff", "resident"] },
@@ -71,7 +77,7 @@ export default function Layout() {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={logout}
+            onClick={handleLogout}
             style={{ width: "100%" }}
           >
             <LogOut size={15} />
@@ -97,7 +103,7 @@ export default function Layout() {
             <button
               type="button"
               className="btn btn-secondary btn-sm mobile-signout"
-              onClick={logout}
+              onClick={handleLogout}
               title="Sign out"
             >
               <LogOut size={14} />
