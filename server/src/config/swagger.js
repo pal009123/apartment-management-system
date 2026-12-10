@@ -1,6 +1,20 @@
 const path = require("path");
 const swaggerJsdoc = require("swagger-jsdoc");
 
+const routeFiles = [
+  "authRoutes.js",
+  "apartmentRoutes.js",
+  "complaintRoutes.js",
+  "billRoutes.js",
+  "visitorRoutes.js",
+  "announcementRoutes.js",
+  "amenityRoutes.js",
+  "notificationRoutes.js",
+  "userRoutes.js",
+  "weatherRoutes.js",
+  "healthRoutes.js"
+].map((file) => path.join(__dirname, "..", "routes", file));
+
 const options = {
   definition: {
     openapi: "3.0.3",
@@ -32,6 +46,8 @@ const options = {
         ErrorResponse: {
           type: "object",
           properties: {
+            statusCode: { type: "integer" },
+            error: { type: "string" },
             message: { type: "string" },
             errors: {
               type: "array",
@@ -49,7 +65,7 @@ const options = {
     },
     security: [{ bearerAuth: [] }]
   },
-  apis: [path.join(__dirname, "..", "routes", "*.js").replace(/\\/g, "/")]
+  apis: routeFiles
 };
 
 const swaggerSpec = swaggerJsdoc(options);
