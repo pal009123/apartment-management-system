@@ -1,5 +1,7 @@
 const VARIANT_MAP = {
   paid: "badge-success",
+  active: "badge-success",
+  inactive: "badge-neutral",
   resolved: "badge-success",
   closed: "badge-neutral",
   occupied: "badge-success",

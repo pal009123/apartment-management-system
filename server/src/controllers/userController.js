@@ -23,6 +23,16 @@ exports.getStaffDirectory = async (req, res, next) => {
 exports.updateUserRoleOrStatus = async (req, res, next) => {
   try {
     const { role, isActive, residencyType } = req.body;
+    const isSelf = String(req.params.id) === String(req.user.userId);
+
+    if (isSelf && (role !== undefined || isActive === false)) {
+      const error = new Error(
+        "You cannot change your own role or deactivate your own account"
+      );
+      error.status = 400;
+      return next(error);
+    }
+
     const user = await User.updateRoleOrStatus(req.params.id, {
       role,
       isActive,

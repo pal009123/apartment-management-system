@@ -43,6 +43,13 @@ app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
+app.use("/api", (req, res, next) => {
+  if (!req.path.startsWith("/docs")) {
+    res.setHeader("Cache-Control", "no-store");
+  }
+  next();
+});
+
 // Static file serving for uploaded complaint photos & notice attachments
 app.use("/uploads", express.static(UPLOAD_ROOT));
 

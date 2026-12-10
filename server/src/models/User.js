@@ -106,7 +106,7 @@ exports.findAll = async ({ role } = {}) => {
     where = "WHERE u.role = $1";
   }
   const { rows } = await query(
-    `${USER_WITH_APT_SELECT} ${where} ORDER BY u.created_at DESC`,
+    `${USER_WITH_APT_SELECT} ${where} ORDER BY u.created_at ASC, u.name ASC, u.id ASC`,
     params
   );
   return rows.map(formatUser);
