@@ -31,6 +31,8 @@ apiClient.interceptors.response.use(
       localStorage.removeItem("ams_token");
       localStorage.removeItem("ams_user");
       window.dispatchEvent(new CustomEvent("ams:unauthorized"));
+    } else if (status === 403 && !isAuthAttempt) {
+      window.dispatchEvent(new CustomEvent("ams:forbidden"));
     }
 
     if (error.response?.data && status && error.response.data.message) {

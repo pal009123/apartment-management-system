@@ -94,6 +94,15 @@ export default function Layout() {
           <div className="topbar-right">
             <NotificationBell />
             <span style={{ fontSize: "0.86rem", fontWeight: 600 }}>{user?.name}</span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm mobile-signout"
+              onClick={logout}
+              title="Sign out"
+            >
+              <LogOut size={14} />
+              <span>Sign out</span>
+            </button>
           </div>
         </header>
 

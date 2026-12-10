@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { updateProfile } from "../api/auth";
 import { SERVER_BASE_URL } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
@@ -11,17 +11,32 @@ export default function Profile() {
   const [phone, setPhone] = useState(user?.phone || "");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    refreshUser().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name || "");
+      setPhone(user.phone || "");
+    }
+  }, [user]);
 
   async function handleSave(e) {
     e.preventDefault();
     setMessage("");
     setError("");
+    setSaving(true);
     try {
       await updateProfile({ name, phone });
       await refreshUser();
       setMessage("Profile updated successfully.");
     } catch (err) {
       setError(err.response?.data?.message || "Failed to update profile");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -60,8 +75,20 @@ export default function Profile() {
           </div>
         </div>
 
-        <button type="submit" className="btn btn-primary">
-          Save Changes
+        {user?.apartment && (
+          <div className="demo-box" style={{ marginBottom: "0.9rem" }}>
+            <strong style={{ fontSize: "0.84rem" }}>Assigned Unit</strong>
+            <div className="muted" style={{ marginTop: "0.25rem" }}>
+              Block {user.apartment.block}-{user.apartment.unitNumber} (Floor{" "}
+              {user.apartment.floor}) • {user.apartment.bhkType} •{" "}
+              {user.apartment.areaSqFt} sq.ft • Parking:{" "}
+              {user.apartment.parkingSlot || "None"}
+            </div>
+          </div>
+        )}
+
+        <button type="submit" className="btn btn-primary" disabled={saving}>
+          {saving ? "Saving..." : "Save Changes"}
         </button>
       </form>
 

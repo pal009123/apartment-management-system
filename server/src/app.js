@@ -11,6 +11,7 @@ const requestLogger = require("./middleware/requestLogger");
 const createRateLimiter = require("./middleware/rateLimiter");
 const errorHandler = require("./middleware/errorHandler");
 const { UPLOAD_ROOT } = require("./middleware/uploadMiddleware");
+const { registerEventListeners } = require("./events/appEvents");
 
 const authRoutes = require("./routes/authRoutes");
 const apartmentRoutes = require("./routes/apartmentRoutes");
@@ -25,6 +26,8 @@ const weatherRoutes = require("./routes/weatherRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 
 const app = express();
+
+registerEventListeners(() => app.get("io"));
 
 // Security & performance middleware
 app.use(

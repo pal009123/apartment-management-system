@@ -4,9 +4,9 @@ import {
   createAnnouncement,
   deleteAnnouncement,
   getAnnouncements,
-  toggleAnnouncementPin
+  toggleAnnouncementPin,
+  viewAnnouncementAttachment
 } from "../api/announcements";
-import { SERVER_BASE_URL } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 
@@ -15,8 +15,11 @@ export default function Announcements() {
   const isAdmin = user?.role === "admin";
 
   const [announcements, setAnnouncements] = useState([]);
+  const [categoryFilter, setCategoryFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [file, setFile] = useState(null);
   const [form, setForm] = useState({
     title: "",
@@ -27,7 +30,9 @@ export default function Announcements() {
 
   async function load() {
     try {
-      const data = await getAnnouncements();
+      const data = await getAnnouncements(
+        categoryFilter ? { category: categoryFilter } : {}
+      );
       setAnnouncements(data.announcements || []);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load announcements");
@@ -36,11 +41,13 @@ export default function Announcements() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [categoryFilter]);
 
   async function handlePublish(e) {
     e.preventDefault();
     setError("");
+    setMessage("");
+    setSubmitting(true);
     try {
       const fd = new FormData();
       fd.append("title", form.title);
@@ -53,9 +60,45 @@ export default function Announcements() {
       setForm({ title: "", content: "", category: "general", pinned: false });
       setFile(null);
       setShowForm(false);
+      setMessage("Announcement published.");
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to publish announcement");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleTogglePin(id) {
+    setError("");
+    setMessage("");
+    try {
+      await toggleAnnouncementPin(id);
+      await load();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to update pin status");
+    }
+  }
+
+  async function handleDelete(a) {
+    if (!window.confirm(`Delete announcement "${a.title}"?`)) return;
+    setError("");
+    setMessage("");
+    try {
+      await deleteAnnouncement(a._id);
+      setMessage("Announcement deleted.");
+      await load();
+    } catch (err) {
+      setError(err.response?.data?.message || "Failed to delete announcement");
+    }
+  }
+
+  async function handleViewAttachment(id) {
+    setError("");
+    try {
+      await viewAnnouncementAttachment(id);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not open attachment");
     }
   }
 
@@ -68,19 +111,36 @@ export default function Announcements() {
             Real-time society announcements, maintenance schedules, and alerts
           </p>
         </div>
-        {isAdmin && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setShowForm((prev) => !prev)}
+
+        <div className="row-gap">
+          <select
+            className="select"
+            style={{ width: "auto" }}
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
           >
-            <Plus size={16} />
-            Publish Notice
-          </button>
-        )}
+            <option value="">All Categories</option>
+            <option value="general">General</option>
+            <option value="maintenance">Maintenance</option>
+            <option value="event">Event</option>
+            <option value="emergency">Emergency</option>
+          </select>
+
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setShowForm((prev) => !prev)}
+            >
+              <Plus size={16} />
+              Publish Notice
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
 
       {isAdmin && showForm && (
         <form className="card" onSubmit={handlePublish}>
@@ -89,6 +149,7 @@ export default function Announcements() {
               <label>Title</label>
               <input
                 className="input"
+                minLength={3}
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
                 required
@@ -114,6 +175,7 @@ export default function Announcements() {
             <textarea
               className="textarea"
               rows={3}
+              minLength={5}
               value={form.content}
               onChange={(e) => setForm({ ...form, content: e.target.value })}
               required
@@ -139,63 +201,66 @@ export default function Announcements() {
             Pin notice to top
           </label>
 
-          <button type="submit" className="btn btn-primary">
-            Publish Announcement
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
+            {submitting ? "Publishing..." : "Publish Announcement"}
           </button>
         </form>
       )}
 
       <div className="stack-sm">
-        {announcements.map((a) => (
-          <div key={a._id} className="card">
-            <div className="row-between">
-              <div className="row-gap">
-                {a.pinned && <Pin size={15} color="#0f4c81" />}
-                <strong style={{ fontSize: "1rem" }}>{a.title}</strong>
-                <StatusBadge value={a.category} />
+        {announcements.length === 0 ? (
+          <div className="card muted">No announcements match your filter.</div>
+        ) : (
+          announcements.map((a) => (
+            <div key={a._id} className="card">
+              <div className="row-between">
+                <div className="row-gap">
+                  {a.pinned && <Pin size={15} color="#0f4c81" />}
+                  <strong style={{ fontSize: "1rem" }}>{a.title}</strong>
+                  <StatusBadge value={a.category} />
+                </div>
+
+                {isAdmin && (
+                  <div className="row-gap">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleTogglePin(a._id)}
+                    >
+                      {a.pinned ? "Unpin" : "Pin"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => handleDelete(a)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {isAdmin && (
-                <div className="row-gap">
+              <p style={{ marginTop: "0.6rem", fontSize: "0.91rem" }}>{a.content}</p>
+
+              {(a.hasAttachment || a.attachmentUrl) && (
+                <div style={{ marginTop: "0.65rem" }}>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
-                    onClick={() => toggleAnnouncementPin(a._id).then(load)}
+                    onClick={() => handleViewAttachment(a._id)}
                   >
-                    {a.pinned ? "Unpin" : "Pin"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => deleteAnnouncement(a._id).then(load)}
-                  >
-                    <Trash2 size={14} />
+                    View Attachment
                   </button>
                 </div>
               )}
-            </div>
 
-            <p style={{ marginTop: "0.6rem", fontSize: "0.91rem" }}>{a.content}</p>
-
-            {a.attachmentUrl && (
-              <div style={{ marginTop: "0.65rem" }}>
-                <a
-                  href={`${SERVER_BASE_URL}${a.attachmentUrl}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn btn-secondary btn-sm"
-                >
-                  View Attachment
-                </a>
+              <div className="muted" style={{ marginTop: "0.6rem" }}>
+                Posted by {a.createdBy?.name || "Management"} •{" "}
+                {new Date(a.createdAt).toLocaleString()}
               </div>
-            )}
-
-            <div className="muted" style={{ marginTop: "0.6rem" }}>
-              Posted by {a.createdBy?.name || "Management"} •{" "}
-              {new Date(a.createdAt).toLocaleString()}
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

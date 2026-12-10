@@ -21,10 +21,14 @@ function mapNotificationRow(row) {
   };
 }
 
+let listenersRegistered = false;
+
 /**
  * Persists notifications in Supabase PostgreSQL and dispatches Socket.IO events.
  */
 function registerEventListeners(getIO) {
+  if (listenersRegistered) return;
+  listenersRegistered = true;
   async function notifyUsers({ recipientIds, senderId, type, title, message, link = "/" }) {
     const uniqueIds = [...new Set(recipientIds.filter(Boolean).map(String))].filter(
       (id) => !senderId || id !== String(senderId)

@@ -545,6 +545,10 @@ textarea {
   font-size: 0.84rem;
 }
 
+.mobile-signout {
+  display: none;
+}
+
 @media (max-width: 860px) {
   .app-shell {
     flex-direction: column;
@@ -566,6 +570,9 @@ textarea {
   }
   .sidebar-footer {
     display: none;
+  }
+  .mobile-signout {
+    display: inline-flex;
   }
 }
 

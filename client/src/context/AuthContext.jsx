@@ -37,8 +37,21 @@ export function AuthProvider({ children }) {
       setToken(null);
       setUser(null);
     };
+    const handleForbidden = () => {
+      authApi
+        .getMe()
+        .then((data) => {
+          setUser(data.user);
+          localStorage.setItem("ams_user", JSON.stringify(data.user));
+        })
+        .catch(() => {});
+    };
     window.addEventListener("ams:unauthorized", handleUnauthorized);
-    return () => window.removeEventListener("ams:unauthorized", handleUnauthorized);
+    window.addEventListener("ams:forbidden", handleForbidden);
+    return () => {
+      window.removeEventListener("ams:unauthorized", handleUnauthorized);
+      window.removeEventListener("ams:forbidden", handleForbidden);
+    };
   }, []);
 
   async function login(credentials) {

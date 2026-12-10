@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const Visitor = require("../models/Visitor");
 const Apartment = require("../models/Apartment");
+const User = require("../models/User");
 const { appEvents } = require("../events/appEvents");
 
 exports.getVisitors = async (req, res, next) => {
@@ -25,7 +26,12 @@ exports.createVisitor = async (req, res, next) => {
   try {
     const { visitorName, phone, purpose, vehicleNumber, apartmentId, checkInNow } = req.body;
 
-    const targetAptId = apartmentId || req.user.apartment;
+    let targetAptId = apartmentId || req.user.apartment;
+    if (!targetAptId) {
+      const freshUser = await User.findById(req.user.userId);
+      targetAptId = freshUser?.apartment?._id || freshUser?.apartment || null;
+    }
+
     if (!targetAptId) {
       const error = new Error("Apartment unit is required for visitor pass");
       error.status = 400;
@@ -36,6 +42,16 @@ exports.createVisitor = async (req, res, next) => {
     if (!apartment) {
       const error = new Error("Apartment unit not found");
       error.status = 404;
+      return next(error);
+    }
+
+    if (
+      req.user.role === "resident" &&
+      req.user.apartment &&
+      String(apartment.id) !== String(req.user.apartment)
+    ) {
+      const error = new Error("Residents can only create gate passes for their own apartment");
+      error.status = 403;
       return next(error);
     }
 
@@ -80,8 +96,13 @@ exports.updateVisitorStatus = async (req, res, next) => {
     }
 
     const residentId = existing.resident?._id || existing.resident;
+    const visitorAptId = existing.apartment?._id || existing.apartment;
+    const isOwnPass =
+      String(residentId) === String(req.user.userId) ||
+      (req.user.apartment && String(visitorAptId) === String(req.user.apartment));
+
     if (req.user.role === "resident") {
-      if (String(residentId) !== String(req.user.userId) || status !== "cancelled") {
+      if (!isOwnPass || status !== "cancelled") {
         const error = new Error("Residents can only cancel their own expected visitor passes");
         error.status = 403;
         return next(error);

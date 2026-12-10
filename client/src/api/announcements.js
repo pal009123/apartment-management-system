@@ -21,3 +21,12 @@ export const deleteAnnouncement = async (id) => {
   const { data } = await apiClient.delete(`/announcements/${id}`);
   return data;
 };
+
+export const viewAnnouncementAttachment = async (id) => {
+  const response = await apiClient.get(`/announcements/${id}/attachment`, {
+    responseType: "blob"
+  });
+  const blobUrl = window.URL.createObjectURL(response.data);
+  window.open(blobUrl, "_blank", "noopener,noreferrer");
+  setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60000);
+};

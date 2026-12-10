@@ -1,33 +1,40 @@
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   assignResident,
   createApartment,
   deleteApartment,
-  getApartments
+  getApartments,
+  updateApartment
 } from "../api/apartments";
 import { getUsers } from "../api/users";
 import StatusBadge from "../components/StatusBadge";
 import { useAuth } from "../context/AuthContext";
 
+const EMPTY_FORM = {
+  block: "C",
+  unitNumber: "",
+  floor: 1,
+  bhkType: "2BHK",
+  areaSqFt: 1200,
+  monthlyMaintenance: 3200,
+  parkingSlot: "",
+  status: "vacant"
+};
+
 export default function Apartments() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === "admin";
 
   const [apartments, setApartments] = useState([]);
   const [summary, setSummary] = useState({});
   const [residents, setResidents] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({
-    block: "C",
-    unitNumber: "",
-    floor: 1,
-    bhkType: "2BHK",
-    areaSqFt: 1200,
-    monthlyMaintenance: 3200,
-    parkingSlot: ""
-  });
+  const [message, setMessage] = useState("");
+  const [busyId, setBusyId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
 
   async function load() {
     try {
@@ -36,8 +43,8 @@ export default function Apartments() {
       setSummary(data.summary || {});
 
       if (isAdmin) {
-        const usersData = await getUsers({ role: "resident" });
-        setResidents(usersData.users || []);
+        const usersData = await getUsers();
+        setResidents((usersData.users || []).filter((u) => u.isActive));
       }
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load apartments");
@@ -48,47 +55,90 @@ export default function Apartments() {
     load();
   }, [isAdmin]);
 
-  async function handleCreate(e) {
+  function openCreate() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+    setError("");
+    setMessage("");
+  }
+
+  function openEdit(apt) {
+    setEditingId(apt._id);
+    setForm({
+      block: apt.block,
+      unitNumber: apt.unitNumber,
+      floor: apt.floor,
+      bhkType: apt.bhkType,
+      areaSqFt: apt.areaSqFt,
+      monthlyMaintenance: apt.monthlyMaintenance,
+      parkingSlot: apt.parkingSlot || "",
+      status: apt.status
+    });
+    setShowForm(true);
+    setError("");
+    setMessage("");
+  }
+
+  async function handleSave(e) {
     e.preventDefault();
     setError("");
+    setMessage("");
+    const payload = {
+      ...form,
+      floor: Number(form.floor),
+      areaSqFt: Number(form.areaSqFt),
+      monthlyMaintenance: Number(form.monthlyMaintenance)
+    };
+
     try {
-      await createApartment({
-        ...form,
-        floor: Number(form.floor),
-        areaSqFt: Number(form.areaSqFt),
-        monthlyMaintenance: Number(form.monthlyMaintenance)
-      });
-      setForm({
-        block: "C",
-        unitNumber: "",
-        floor: 1,
-        bhkType: "2BHK",
-        areaSqFt: 1200,
-        monthlyMaintenance: 3200,
-        parkingSlot: ""
-      });
+      if (editingId) {
+        await updateApartment(editingId, payload);
+        setMessage(`Updated unit ${payload.block}-${payload.unitNumber}.`);
+      } else {
+        await createApartment(payload);
+        setMessage(`Created unit ${payload.block}-${payload.unitNumber}.`);
+      }
+      setForm(EMPTY_FORM);
+      setEditingId(null);
       setShowForm(false);
       await load();
     } catch (err) {
-      setError(err.response?.data?.message || "Could not create unit");
+      setError(err.response?.data?.message || "Could not save apartment unit");
     }
   }
 
-  async function handleAssign(apartmentId, residentId) {
+  async function handleAssign(apt, residentId) {
+    setError("");
+    setMessage("");
+    setBusyId(apt._id);
     try {
-      await assignResident(apartmentId, residentId || null);
+      const res = await assignResident(apt._id, residentId || null);
+      setMessage(res.message || `Updated resident for ${apt.block}-${apt.unitNumber}.`);
       await load();
+      refreshUser().catch(() => {});
     } catch (err) {
       setError(err.response?.data?.message || "Failed to assign resident");
+    } finally {
+      setBusyId(null);
     }
   }
 
-  async function handleDelete(apartmentId) {
+  async function handleDelete(apt) {
+    if (!window.confirm(`Delete unit ${apt.block}-${apt.unitNumber}? Related bills/visitors may also be deleted.`)) {
+      return;
+    }
+    setError("");
+    setMessage("");
+    setBusyId(apt._id);
     try {
-      await deleteApartment(apartmentId);
+      await deleteApartment(apt._id);
+      setMessage(`Deleted unit ${apt.block}-${apt.unitNumber}.`);
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Failed to delete unit");
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -106,20 +156,21 @@ export default function Apartments() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => setShowForm((prev) => !prev)}
+            onClick={() => (showForm ? setShowForm(false) : openCreate())}
           >
-            <Plus size={16} />
-            Add Apartment Unit
+            {showForm ? <X size={16} /> : <Plus size={16} />}
+            {showForm ? "Close Form" : "Add Apartment Unit"}
           </button>
         )}
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
 
       {isAdmin && showForm && (
-        <form className="card" onSubmit={handleCreate}>
+        <form className="card" onSubmit={handleSave}>
           <strong style={{ display: "block", marginBottom: "0.75rem" }}>
-            Create New Unit
+            {editingId ? `Edit Unit ${form.block}-${form.unitNumber}` : "Create New Unit"}
           </strong>
           <div className="form-grid">
             <div className="field">
@@ -197,10 +248,38 @@ export default function Apartments() {
                 placeholder="P-C301"
               />
             </div>
+            {editingId && (
+              <div className="field">
+                <label>Status</label>
+                <select
+                  className="select"
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                >
+                  <option value="vacant">Vacant</option>
+                  <option value="occupied">Occupied</option>
+                  <option value="maintenance">Maintenance</option>
+                </select>
+              </div>
+            )}
           </div>
-          <button type="submit" className="btn btn-primary">
-            Save Unit
-          </button>
+          <div className="row-gap">
+            <button type="submit" className="btn btn-primary">
+              {editingId ? "Update Unit" : "Save Unit"}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setEditingId(null);
+                  setShowForm(false);
+                }}
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </form>
       )}
 
@@ -219,54 +298,76 @@ export default function Apartments() {
             </tr>
           </thead>
           <tbody>
-            {apartments.map((apt) => (
-              <tr key={apt._id}>
-                <td>
-                  <strong>
-                    {apt.block}-{apt.unitNumber}
-                  </strong>{" "}
-                  <span className="muted">(Fl {apt.floor})</span>
+            {apartments.length === 0 ? (
+              <tr>
+                <td colSpan={isAdmin ? 8 : 7} className="muted">
+                  No apartment units found.
                 </td>
-                <td>{apt.bhkType}</td>
-                <td>{apt.areaSqFt} sq.ft</td>
-                <td>₹{apt.monthlyMaintenance}</td>
-                <td>{apt.parkingSlot || "—"}</td>
-                <td>
-                  {isAdmin ? (
-                    <select
-                      className="select"
-                      value={apt.resident?._id || ""}
-                      onChange={(e) => handleAssign(apt._id, e.target.value)}
-                    >
-                      <option value="">Unassigned</option>
-                      {residents.map((res) => (
-                        <option key={res._id} value={res._id}>
-                          {res.name} ({res.email})
-                        </option>
-                      ))}
-                    </select>
-                  ) : apt.resident ? (
-                    `${apt.resident.name}`
-                  ) : (
-                    "Vacant"
-                  )}
-                </td>
-                <td>
-                  <StatusBadge value={apt.status} />
-                </td>
-                {isAdmin && (
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      onClick={() => handleDelete(apt._id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </td>
-                )}
               </tr>
-            ))}
+            ) : (
+              apartments.map((apt) => (
+                <tr key={apt._id}>
+                  <td>
+                    <strong>
+                      {apt.block}-{apt.unitNumber}
+                    </strong>{" "}
+                    <span className="muted">(Fl {apt.floor})</span>
+                  </td>
+                  <td>{apt.bhkType}</td>
+                  <td>{apt.areaSqFt} sq.ft</td>
+                  <td>₹{apt.monthlyMaintenance}</td>
+                  <td>{apt.parkingSlot || "—"}</td>
+                  <td>
+                    {isAdmin ? (
+                      <select
+                        className="select"
+                        disabled={busyId === apt._id}
+                        value={apt.resident?._id || ""}
+                        onChange={(e) => handleAssign(apt, e.target.value)}
+                      >
+                        <option value="">Unassigned</option>
+                        {residents.map((res) => (
+                          <option key={res._id} value={res._id}>
+                            {res.name} ({res.email})
+                            {res.apartment ? ` [${res.apartment.block}-${res.apartment.unitNumber}]` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    ) : apt.resident ? (
+                      `${apt.resident.name}`
+                    ) : (
+                      "Vacant"
+                    )}
+                  </td>
+                  <td>
+                    <StatusBadge value={apt.status} />
+                  </td>
+                  {isAdmin && (
+                    <td>
+                      <div className="row-gap">
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openEdit(apt)}
+                          title="Edit apartment unit"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          disabled={busyId === apt._id}
+                          onClick={() => handleDelete(apt)}
+                          title="Delete apartment unit"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

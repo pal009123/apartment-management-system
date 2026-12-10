@@ -13,7 +13,10 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTarget = location.state?.from || "/";
+  const rawFrom = location.state?.from;
+  const blockedRedirects = ["/login", "/register", "/unauthorized", "/forbidden"];
+  const redirectTarget =
+    rawFrom && !blockedRedirects.includes(rawFrom) ? rawFrom : "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

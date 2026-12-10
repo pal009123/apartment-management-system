@@ -11,7 +11,7 @@ import WeatherWidget from "../components/WeatherWidget";
 import { useAuth } from "../context/AuthContext";
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [stats, setStats] = useState({
     apartments: 0,
     openComplaints: 0,
@@ -20,9 +20,20 @@ export default function Dashboard() {
   });
   const [notices, setNotices] = useState([]);
   const [recentComplaints, setRecentComplaints] = useState([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    refreshUser().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
     async function load() {
+      setLoading(true);
+      setError("");
       try {
         const requests = [
           getApartments(),
@@ -30,11 +41,12 @@ export default function Dashboard() {
           getVisitors(),
           getAnnouncements()
         ];
-        if (user?.role !== "staff") {
+        if (user.role !== "staff") {
           requests.push(getBills());
         }
 
         const [aptRes, compRes, visRes, annRes, billRes] = await Promise.all(requests);
+        if (!active) return;
 
         const openCount = (compRes.complaints || []).filter((c) =>
           ["open", "in_progress"].includes(c.status)
@@ -53,12 +65,19 @@ export default function Dashboard() {
 
         setRecentComplaints((compRes.complaints || []).slice(0, 4));
         setNotices((annRes.announcements || []).slice(0, 3));
-      } catch {
-        // Silent dashboard fallback
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.message || "Failed to load dashboard overview");
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
     load();
+    return () => {
+      active = false;
+    };
   }, [user?.role]);
 
   return (
@@ -77,11 +96,15 @@ export default function Dashboard() {
         </Link>
       </div>
 
+      {error && <div className="alert alert-error">{error}</div>}
+
       <div className="grid-4">
         <div className="card stat-card">
           <div>
-            <div className="stat-label">Visible Units</div>
-            <div className="stat-value">{stats.apartments}</div>
+            <div className="stat-label">
+              {user?.role === "resident" ? "Visible Units" : "Total Units"}
+            </div>
+            <div className="stat-value">{loading ? "—" : stats.apartments}</div>
           </div>
           <div className="stat-icon">
             <Building2 size={20} />
@@ -91,7 +114,7 @@ export default function Dashboard() {
         <div className="card stat-card">
           <div>
             <div className="stat-label">Active Complaints</div>
-            <div className="stat-value">{stats.openComplaints}</div>
+            <div className="stat-value">{loading ? "—" : stats.openComplaints}</div>
           </div>
           <div className="stat-icon">
             <Wrench size={20} />
@@ -102,7 +125,9 @@ export default function Dashboard() {
           <div className="card stat-card">
             <div>
               <div className="stat-label">Pending Dues</div>
-              <div className="stat-value">₹{stats.pendingBillsAmount}</div>
+              <div className="stat-value">
+                {loading ? "—" : `₹${stats.pendingBillsAmount}`}
+              </div>
             </div>
             <div className="stat-icon">
               <CreditCard size={20} />
@@ -113,7 +138,7 @@ export default function Dashboard() {
         <div className="card stat-card">
           <div>
             <div className="stat-label">Active Gate Passes</div>
-            <div className="stat-value">{stats.activeVisitors}</div>
+            <div className="stat-value">{loading ? "—" : stats.activeVisitors}</div>
           </div>
           <div className="stat-icon">
             <ShieldCheck size={20} />

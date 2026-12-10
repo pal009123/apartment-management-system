@@ -18,8 +18,12 @@ const TIME_SLOTS = [
 
 export default function Amenities() {
   const { user } = useAuth();
+  const currentUserId = user?.id || user?._id;
   const [bookings, setBookings] = useState([]);
+  const [filterAmenity, setFilterAmenity] = useState("");
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     amenity: "clubhouse",
     bookingDate: new Date().toISOString().slice(0, 10),
@@ -29,7 +33,9 @@ export default function Amenities() {
 
   async function load() {
     try {
-      const data = await getAmenityBookings();
+      const data = await getAmenityBookings(
+        filterAmenity ? { amenity: filterAmenity } : {}
+      );
       setBookings(data.bookings || []);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load bookings");
@@ -38,23 +44,31 @@ export default function Amenities() {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [filterAmenity]);
 
   async function handleBook(e) {
     e.preventDefault();
     setError("");
+    setMessage("");
+    setSubmitting(true);
     try {
       await createAmenityBooking(form);
       setForm({ ...form, notes: "" });
+      setMessage("Amenity reservation confirmed.");
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Slot booking failed");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   async function handleCancel(id) {
+    setError("");
+    setMessage("");
     try {
       await cancelAmenityBooking(id);
+      setMessage("Amenity booking cancelled.");
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Could not cancel booking");
@@ -70,9 +84,24 @@ export default function Amenities() {
             Reserve Clubhouse, Gym, Swimming Pool, Banquet Hall, or Guest Parking
           </p>
         </div>
+
+        <select
+          className="select"
+          style={{ width: "auto" }}
+          value={filterAmenity}
+          onChange={(e) => setFilterAmenity(e.target.value)}
+        >
+          <option value="">All Amenities</option>
+          <option value="clubhouse">Clubhouse</option>
+          <option value="gym">Gym</option>
+          <option value="swimming_pool">Swimming Pool</option>
+          <option value="banquet_hall">Banquet Hall</option>
+          <option value="guest_parking">Guest Parking</option>
+        </select>
       </div>
 
       {error && <div className="alert alert-error">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
 
       {user?.role !== "staff" && (
         <form className="card" onSubmit={handleBook}>
@@ -128,9 +157,9 @@ export default function Amenities() {
               />
             </div>
           </div>
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" disabled={submitting}>
             <CalendarPlus size={15} />
-            Confirm Reservation
+            {submitting ? "Booking..." : "Confirm Reservation"}
           </button>
         </form>
       )}
@@ -148,36 +177,50 @@ export default function Amenities() {
             </tr>
           </thead>
           <tbody>
-            {bookings.map((b) => (
-              <tr key={b._id}>
-                <td style={{ textTransform: "capitalize", fontWeight: 600 }}>
-                  {b.amenity.replace("_", " ")}
-                </td>
-                <td>
-                  {b.bookingDate} • {b.timeSlot}
-                </td>
-                <td>
-                  {b.bookedBy?.name || "Resident"}
-                  {b.apartment ? ` (${b.apartment.block}-${b.apartment.unitNumber})` : ""}
-                </td>
-                <td className="muted">{b.notes || "—"}</td>
-                <td>
-                  <StatusBadge value={b.status} />
-                </td>
-                <td>
-                  {b.status === "confirmed" &&
-                    (user?.role === "admin" || b.bookedBy?._id === user?.id) && (
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => handleCancel(b._id)}
-                      >
-                        Cancel
-                      </button>
-                    )}
+            {bookings.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="muted">
+                  No amenity reservations found.
                 </td>
               </tr>
-            ))}
+            ) : (
+              bookings.map((b) => {
+                const ownerId = b.bookedBy?._id || b.bookedBy;
+                const canCancel =
+                  b.status === "confirmed" &&
+                  (user?.role === "admin" || String(ownerId) === String(currentUserId));
+
+                return (
+                  <tr key={b._id}>
+                    <td style={{ textTransform: "capitalize", fontWeight: 600 }}>
+                      {b.amenity.replace("_", " ")}
+                    </td>
+                    <td>
+                      {b.bookingDate} • {b.timeSlot}
+                    </td>
+                    <td>
+                      {b.bookedBy?.name || "Resident"}
+                      {b.apartment ? ` (${b.apartment.block}-${b.apartment.unitNumber})` : ""}
+                    </td>
+                    <td className="muted">{b.notes || "—"}</td>
+                    <td>
+                      <StatusBadge value={b.status} />
+                    </td>
+                    <td>
+                      {canCancel && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => handleCancel(b._id)}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

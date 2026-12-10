@@ -30,13 +30,23 @@ exports.createComplaint = async (req, res, next) => {
   try {
     const { title, description, category, priority, apartmentId } = req.body;
 
-    const attachments = (req.files || []).map((file) => ({
-      filename: file.filename,
-      originalName: file.originalname,
-      mimetype: file.mimetype,
-      size: file.size,
-      url: `/uploads/complaints/${file.filename}`
-    }));
+    const attachments = await Promise.all(
+      (req.files || []).map(async (file) => {
+        let contentBase64 = null;
+        if (file.size <= 2 * 1024 * 1024) {
+          const buf = await fs.promises.readFile(file.path).catch(() => null);
+          if (buf) contentBase64 = buf.toString("base64");
+        }
+        return {
+          filename: file.filename,
+          originalName: file.originalname,
+          mimetype: file.mimetype,
+          size: file.size,
+          url: `/uploads/complaints/${file.filename}`,
+          ...(contentBase64 ? { contentBase64 } : {})
+        };
+      })
+    );
 
     const user = await User.findById(req.user.userId);
     const userApartmentId = user?.apartment?._id || user?.apartment || null;
@@ -96,7 +106,9 @@ exports.updateComplaintStatus = async (req, res, next) => {
 
 exports.downloadAttachment = async (req, res, next) => {
   try {
-    const complaint = await Complaint.findById(req.params.id);
+    const complaint = await Complaint.findById(req.params.id, {
+      includeAttachmentData: true
+    });
     if (!complaint) {
       const error = new Error("Complaint not found");
       error.status = 404;
@@ -124,15 +136,25 @@ exports.downloadAttachment = async (req, res, next) => {
       path.basename(attachment.filename)
     );
     if (
-      !safeFilePath.startsWith(path.resolve(COMPLAINT_UPLOAD_DIR)) ||
-      !fs.existsSync(safeFilePath)
+      safeFilePath.startsWith(path.resolve(COMPLAINT_UPLOAD_DIR)) &&
+      fs.existsSync(safeFilePath)
     ) {
-      const error = new Error("File no longer exists on disk");
-      error.status = 404;
-      return next(error);
+      return res.download(safeFilePath, attachment.originalName);
     }
 
-    res.download(safeFilePath, attachment.originalName);
+    if (attachment.contentBase64) {
+      const buf = Buffer.from(attachment.contentBase64, "base64");
+      res.setHeader("Content-Type", attachment.mimetype || "application/octet-stream");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${path.basename(attachment.originalName || attachment.filename)}"`
+      );
+      return res.send(buf);
+    }
+
+    const error = new Error("File no longer exists on disk");
+    error.status = 404;
+    return next(error);
   } catch (error) {
     next(error);
   }

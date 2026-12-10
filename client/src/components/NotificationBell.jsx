@@ -1,13 +1,26 @@
 import { Bell } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../context/NotificationContext";
 
 export default function NotificationBell() {
   const { notifications, unreadCount, markAllAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    function handleOutsideClick(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   return (
-    <div className="notif-wrap">
+    <div className="notif-wrap" ref={wrapRef}>
       <button
         type="button"
         className="icon-btn"
@@ -37,6 +50,13 @@ export default function NotificationBell() {
               <div
                 key={item._id}
                 className={`notif-item ${item.isRead ? "" : "unread"}`}
+                style={{ cursor: item.link ? "pointer" : "default" }}
+                onClick={() => {
+                  if (item.link) {
+                    setOpen(false);
+                    navigate(item.link);
+                  }
+                }}
               >
                 <div style={{ fontWeight: 600 }}>{item.title}</div>
                 <div className="muted">{item.message}</div>

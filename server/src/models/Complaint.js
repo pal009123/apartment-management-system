@@ -1,7 +1,12 @@
 const { query } = require("../config/db");
 
-function formatComplaint(row) {
+function formatComplaint(row, { includeAttachmentData = false } = {}) {
   if (!row) return null;
+  const rawAttachments = Array.isArray(row.attachments) ? row.attachments : [];
+  const attachments = includeAttachmentData
+    ? rawAttachments
+    : rawAttachments.map(({ contentBase64: _stripped, ...meta }) => meta);
+
   return {
     _id: row.id,
     id: row.id,
@@ -10,7 +15,7 @@ function formatComplaint(row) {
     category: row.category,
     priority: row.priority,
     status: row.status,
-    attachments: row.attachments || [],
+    attachments,
     resolutionNotes: row.resolution_notes,
     resolvedAt: row.resolved_at,
     createdAt: row.created_at,
@@ -106,9 +111,9 @@ exports.findPaginated = async ({ role, userId, status, category, priority, page 
   };
 };
 
-exports.findById = async (id) => {
+exports.findById = async (id, options = {}) => {
   const { rows } = await query(`${BASE_SELECT} WHERE c.id = $1 LIMIT 1`, [id]);
-  return formatComplaint(rows[0]);
+  return formatComplaint(rows[0], options);
 };
 
 exports.create = async ({ title, description, category = "other", priority = "medium", apartmentId, createdBy, attachments = [] }) => {

@@ -1,4 +1,7 @@
+const fs = require("fs");
+const path = require("path");
 const Announcement = require("../models/Announcement");
+const { NOTICE_UPLOAD_DIR } = require("../middleware/uploadMiddleware");
 const { appEvents } = require("../events/appEvents");
 
 exports.getAnnouncements = async (req, res, next) => {
@@ -14,7 +17,19 @@ exports.getAnnouncements = async (req, res, next) => {
 exports.createAnnouncement = async (req, res, next) => {
   try {
     const { title, content, category, pinned } = req.body;
-    const attachmentUrl = req.file ? `/uploads/announcements/${req.file.filename}` : "";
+    let attachmentUrl = "";
+
+    if (req.file) {
+      if (req.file.size <= 2 * 1024 * 1024) {
+        const buf = await fs.promises.readFile(req.file.path).catch(() => null);
+        if (buf) {
+          attachmentUrl = `data:${req.file.mimetype};base64,${buf.toString("base64")}`;
+        }
+      }
+      if (!attachmentUrl) {
+        attachmentUrl = `/uploads/announcements/${req.file.filename}`;
+      }
+    }
 
     const announcement = await Announcement.create({
       title,
@@ -31,6 +46,45 @@ exports.createAnnouncement = async (req, res, next) => {
     });
 
     res.status(201).json({ message: "Announcement published", announcement });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getAttachment = async (req, res, next) => {
+  try {
+    const announcement = await Announcement.findById(req.params.id);
+    if (!announcement || !announcement.attachmentUrl) {
+      const error = new Error("Attachment not found");
+      error.status = 404;
+      return next(error);
+    }
+
+    if (announcement.attachmentUrl.startsWith("data:")) {
+      const match = announcement.attachmentUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!match) {
+        const error = new Error("Invalid attachment data");
+        error.status = 500;
+        return next(error);
+      }
+      const [, mimetype, b64] = match;
+      const ext = mimetype.split("/")[1] || "bin";
+      res.setHeader("Content-Type", mimetype);
+      res.setHeader("Content-Disposition", `inline; filename="notice-${announcement.id}.${ext}"`);
+      return res.send(Buffer.from(b64, "base64"));
+    }
+
+    const safeFilePath = path.resolve(
+      NOTICE_UPLOAD_DIR,
+      path.basename(announcement.attachmentUrl)
+    );
+    if (safeFilePath.startsWith(path.resolve(NOTICE_UPLOAD_DIR)) && fs.existsSync(safeFilePath)) {
+      return res.sendFile(safeFilePath);
+    }
+
+    const error = new Error("Attachment file no longer exists on disk");
+    error.status = 404;
+    return next(error);
   } catch (error) {
     next(error);
   }

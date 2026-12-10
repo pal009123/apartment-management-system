@@ -1,7 +1,15 @@
 const { query } = require("../config/db");
 
-function formatAnnouncement(row) {
+function formatAnnouncement(row, { includeAttachmentData = false } = {}) {
   if (!row) return null;
+  const rawUrl = row.attachment_url || "";
+  const hasAttachment = Boolean(rawUrl);
+  const attachmentUrl = hasAttachment
+    ? includeAttachmentData
+      ? rawUrl
+      : `/api/announcements/${row.id}/attachment`
+    : "";
+
   return {
     _id: row.id,
     id: row.id,
@@ -9,7 +17,8 @@ function formatAnnouncement(row) {
     content: row.content,
     category: row.category,
     pinned: row.pinned,
-    attachmentUrl: row.attachment_url,
+    hasAttachment,
+    attachmentUrl,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     createdBy: row.cb_id
@@ -40,7 +49,7 @@ exports.findAll = async ({ category } = {}) => {
 
 exports.findById = async (id) => {
   const { rows } = await query(`${BASE_SELECT} WHERE a.id = $1 LIMIT 1`, [id]);
-  return formatAnnouncement(rows[0]);
+  return formatAnnouncement(rows[0], { includeAttachmentData: true });
 };
 
 exports.create = async ({ title, content, category = "general", pinned = false, attachmentUrl = "", createdBy }) => {

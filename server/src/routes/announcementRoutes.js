@@ -19,6 +19,14 @@ router.use(authMiddleware);
 
 router.get("/", authorizeRoles("admin", "staff", "resident"), announcementController.getAnnouncements);
 
+router.get(
+  "/:id/attachment",
+  authorizeRoles("admin", "staff", "resident"),
+  [param("id").isUUID().withMessage("Invalid announcement ID")],
+  validateRequest,
+  announcementController.getAttachment
+);
+
 router.post(
   "/",
   authorizeRoles("admin"),
