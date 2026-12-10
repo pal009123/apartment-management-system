@@ -70,4 +70,10 @@ const options = {
 
 const swaggerSpec = swaggerJsdoc(options);
 
+if (!swaggerSpec.paths || Object.keys(swaggerSpec.paths).length === 0) {
+  const fallback = require("./openapi-paths.json");
+  swaggerSpec.paths = fallback.paths || {};
+  swaggerSpec.tags = fallback.tags || [];
+}
+
 module.exports = swaggerSpec;
