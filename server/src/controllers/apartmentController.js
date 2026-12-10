@@ -67,14 +67,26 @@ exports.createApartment = async (req, res, next) => {
 
 exports.updateApartment = async (req, res, next) => {
   try {
-    const apartment = await Apartment.updateById(req.params.id, req.body);
-
-    if (!apartment) {
+    const existing = await Apartment.findById(req.params.id);
+    if (!existing) {
       const error = new Error("Apartment unit not found");
       error.status = 404;
       return next(error);
     }
 
+    if (req.body.status === "vacant" && existing.resident) {
+      const error = new Error("Unassign the resident before marking this unit vacant");
+      error.status = 400;
+      return next(error);
+    }
+
+    if (req.body.status === "occupied" && !existing.resident) {
+      const error = new Error("Assign a resident before marking this unit occupied");
+      error.status = 400;
+      return next(error);
+    }
+
+    const apartment = await Apartment.updateById(req.params.id, req.body);
     res.json({ message: "Apartment unit updated", apartment });
   } catch (error) {
     next(error);

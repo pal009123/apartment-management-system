@@ -10,7 +10,6 @@ server/.env
 client/.env
 *.local
 .vercel
-Instagram Lite/
 server/uploads/receipts/
 server/uploads/complaints/*
 server/uploads/announcements/*

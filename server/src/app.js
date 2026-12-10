@@ -25,6 +25,7 @@ const weatherRoutes = require("./routes/weatherRoutes");
 const healthRoutes = require("./routes/healthRoutes");
 
 const app = express();
+app.set("trust proxy", 1);
 
 registerEventListeners(() => app.get("io"));
 

@@ -62,7 +62,17 @@ router.post(
 router.put(
   "/:id",
   authorizeRoles("admin"),
-  [param("id").isUUID().withMessage("Invalid apartment ID")],
+  [
+    param("id").isUUID().withMessage("Invalid apartment ID"),
+    body("unitNumber").optional().trim().notEmpty().withMessage("Unit number cannot be empty"),
+    body("block").optional().trim().notEmpty().withMessage("Block cannot be empty"),
+    body("floor").optional().isInt({ min: 0 }).withMessage("Floor must be a non-negative integer"),
+    body("bhkType").optional().isIn(["1BHK", "2BHK", "3BHK", "4BHK", "Penthouse"]),
+    body("areaSqFt").optional().isFloat({ min: 200 }).withMessage("Area must be at least 200 sq.ft"),
+    body("monthlyMaintenance").optional().isFloat({ min: 0 }).withMessage("Maintenance fee must be >= 0"),
+    body("status").optional().isIn(["occupied", "vacant", "maintenance"]),
+    body("parkingSlot").optional().trim().isLength({ max: 30 })
+  ],
   validateRequest,
   apartmentController.updateApartment
 );

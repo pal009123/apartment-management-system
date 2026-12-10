@@ -76,7 +76,7 @@ exports.create = async ({ amenity, bookingDate, timeSlot, notes = "", apartmentI
 
 exports.cancel = async (id) => {
   const res = await query(
-    "UPDATE public.amenity_bookings SET status = 'cancelled' WHERE id = $1 RETURNING id",
+    "UPDATE public.amenity_bookings SET status = 'cancelled' WHERE id = $1 AND status = 'confirmed' RETURNING id",
     [id]
   );
   if (res.rowCount === 0) return null;

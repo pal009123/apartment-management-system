@@ -155,6 +155,12 @@ exports.payBill = async (req, res, next) => {
       transactionRef
     });
 
+    if (!updated) {
+      const error = new Error("Bill is already paid");
+      error.status = 400;
+      return next(error);
+    }
+
     res.json({ message: "Payment recorded successfully", bill: updated });
   } catch (error) {
     next(error);

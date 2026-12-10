@@ -112,7 +112,7 @@ exports.markPaid = async (id, { paymentMethod, transactionRef }) => {
   const res = await query(
     `UPDATE public.maintenance_bills
      SET status = 'paid', paid_at = now(), payment_method = $1, transaction_ref = $2
-     WHERE id = $3
+     WHERE id = $3 AND status != 'paid'
      RETURNING id`,
     [paymentMethod, transactionRef, id]
   );

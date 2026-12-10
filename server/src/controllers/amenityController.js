@@ -14,6 +14,13 @@ exports.createBooking = async (req, res, next) => {
   try {
     const { amenity, bookingDate, timeSlot, notes } = req.body;
 
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (bookingDate < todayStr) {
+      const error = new Error("Cannot book an amenity slot for a past date");
+      error.status = 400;
+      return next(error);
+    }
+
     const conflict = await AmenityBooking.findConfirmedSlot({
       amenity,
       bookingDate,
@@ -55,6 +62,12 @@ exports.cancelBooking = async (req, res, next) => {
     if (req.user.role !== "admin" && !isOwner) {
       const error = new Error("You can only cancel your own amenity bookings");
       error.status = 403;
+      return next(error);
+    }
+
+    if (existing.status === "cancelled") {
+      const error = new Error("Booking is already cancelled");
+      error.status = 400;
       return next(error);
     }
 

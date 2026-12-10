@@ -1,6 +1,8 @@
 const express = require("express");
+const { query } = require("express-validator");
 const weatherController = require("../controllers/weatherController");
 const authMiddleware = require("../middleware/authMiddleware");
+const validateRequest = require("../middleware/validateMiddleware");
 
 const router = express.Router();
 
@@ -24,6 +26,12 @@ const router = express.Router();
  *     responses:
  *       200: { description: Weather data }
  */
-router.get("/", authMiddleware, weatherController.getComplexWeather);
+router.get(
+  "/",
+  authMiddleware,
+  [query("city").optional().trim().isLength({ min: 1, max: 80 }).withMessage("City must be 1-80 characters")],
+  validateRequest,
+  weatherController.getComplexWeather
+);
 
 module.exports = router;

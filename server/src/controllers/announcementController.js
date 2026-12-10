@@ -51,6 +51,14 @@ exports.createAnnouncement = async (req, res, next) => {
   }
 };
 
+const ALLOWED_INLINE_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "application/pdf"
+]);
+
 exports.getAttachment = async (req, res, next) => {
   try {
     const announcement = await Announcement.findById(req.params.id);
@@ -62,13 +70,14 @@ exports.getAttachment = async (req, res, next) => {
 
     if (announcement.attachmentUrl.startsWith("data:")) {
       const match = announcement.attachmentUrl.match(/^data:([^;]+);base64,(.+)$/);
-      if (!match) {
-        const error = new Error("Invalid attachment data");
-        error.status = 500;
+      if (!match || !ALLOWED_INLINE_MIMES.has(match[1])) {
+        const error = new Error("Invalid or unsupported attachment data");
+        error.status = 400;
         return next(error);
       }
       const [, mimetype, b64] = match;
       const ext = mimetype.split("/")[1] || "bin";
+      res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("Content-Type", mimetype);
       res.setHeader("Content-Disposition", `inline; filename="notice-${announcement.id}.${ext}"`);
       return res.send(Buffer.from(b64, "base64"));
@@ -79,6 +88,7 @@ exports.getAttachment = async (req, res, next) => {
       path.basename(announcement.attachmentUrl)
     );
     if (safeFilePath.startsWith(path.resolve(NOTICE_UPLOAD_DIR)) && fs.existsSync(safeFilePath)) {
+      res.setHeader("X-Content-Type-Options", "nosniff");
       return res.sendFile(safeFilePath);
     }
 

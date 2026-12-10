@@ -136,6 +136,8 @@ exports.updateStatus = async (id, { status, assignedTo, resolutionNotes }) => {
     fields.push(`status = $${params.length}`);
     if (status === "resolved" || status === "closed") {
       fields.push("resolved_at = now()");
+    } else {
+      fields.push("resolved_at = NULL");
     }
   }
   if (assignedTo !== undefined) {

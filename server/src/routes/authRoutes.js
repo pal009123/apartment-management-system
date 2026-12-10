@@ -42,6 +42,7 @@ router.post(
   [
     body("name").trim().isLength({ min: 2, max: 60 }).withMessage("Name must be 2-60 characters"),
     body("email").isEmail().normalizeEmail().withMessage("Valid email is required"),
+    body("phone").optional().trim().isLength({ max: 20 }).withMessage("Phone cannot exceed 20 characters"),
     body("password").isLength({ min: 6 }).withMessage("Password must be at least 6 characters"),
     body("residencyType").optional().isIn(["owner", "tenant"])
   ],

@@ -6,6 +6,18 @@ const { COMPLAINT_UPLOAD_DIR } = require("../middleware/uploadMiddleware");
 const { appEvents } = require("../events/appEvents");
 const logger = require("../utils/logger");
 
+const SAFE_DOWNLOAD_MIMES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "application/pdf"
+]);
+
+function sanitizeFilename(name) {
+  return path.basename(String(name || "attachment")).replace(/["\\\r\n]/g, "_");
+}
+
 exports.getComplaints = async (req, res, next) => {
   try {
     const { status, category, priority, page = 1, limit = 20 } = req.query;
@@ -30,6 +42,19 @@ exports.createComplaint = async (req, res, next) => {
   try {
     const { title, description, category, priority, apartmentId } = req.body;
 
+    const user = await User.findById(req.user.userId);
+    const userApartmentId = user?.apartment?._id || user?.apartment || null;
+
+    if (
+      req.user.role === "resident" &&
+      apartmentId &&
+      String(apartmentId) !== String(userApartmentId)
+    ) {
+      const error = new Error("Residents can only submit complaints for their own apartment");
+      error.status = 403;
+      return next(error);
+    }
+
     const attachments = await Promise.all(
       (req.files || []).map(async (file) => {
         let contentBase64 = null;
@@ -39,7 +64,7 @@ exports.createComplaint = async (req, res, next) => {
         }
         return {
           filename: file.filename,
-          originalName: file.originalname,
+          originalName: sanitizeFilename(file.originalname),
           mimetype: file.mimetype,
           size: file.size,
           url: `/uploads/complaints/${file.filename}`,
@@ -48,15 +73,12 @@ exports.createComplaint = async (req, res, next) => {
       })
     );
 
-    const user = await User.findById(req.user.userId);
-    const userApartmentId = user?.apartment?._id || user?.apartment || null;
-
     const complaint = await Complaint.create({
       title,
       description,
       category: category || "other",
       priority: priority || "medium",
-      apartmentId: apartmentId || userApartmentId,
+      apartmentId: req.user.role === "resident" ? userApartmentId : apartmentId || userApartmentId,
       createdBy: req.user.userId,
       attachments
     });
@@ -85,6 +107,26 @@ exports.updateComplaintStatus = async (req, res, next) => {
       const error = new Error("Complaint not found");
       error.status = 404;
       return next(error);
+    }
+
+    const assignedId = existing.assignedTo?._id || existing.assignedTo;
+    if (
+      req.user.role === "staff" &&
+      assignedId &&
+      String(assignedId) !== String(req.user.userId)
+    ) {
+      const error = new Error("This complaint is assigned to another staff member");
+      error.status = 403;
+      return next(error);
+    }
+
+    if (req.user.role === "admin" && assignedTo) {
+      const assignee = await User.findById(assignedTo);
+      if (!assignee || !assignee.isActive || !["staff", "admin"].includes(assignee.role)) {
+        const error = new Error("Complaints can only be assigned to active staff or admin users");
+        error.status = 400;
+        return next(error);
+      }
     }
 
     const complaint = await Complaint.updateStatus(req.params.id, {
@@ -131,6 +173,11 @@ exports.downloadAttachment = async (req, res, next) => {
       return next(error);
     }
 
+    const safeName = sanitizeFilename(attachment.originalName || attachment.filename);
+    const mime = SAFE_DOWNLOAD_MIMES.has(attachment.mimetype)
+      ? attachment.mimetype
+      : "application/octet-stream";
+
     const safeFilePath = path.resolve(
       COMPLAINT_UPLOAD_DIR,
       path.basename(attachment.filename)
@@ -139,16 +186,15 @@ exports.downloadAttachment = async (req, res, next) => {
       safeFilePath.startsWith(path.resolve(COMPLAINT_UPLOAD_DIR)) &&
       fs.existsSync(safeFilePath)
     ) {
-      return res.download(safeFilePath, attachment.originalName);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.download(safeFilePath, safeName);
     }
 
     if (attachment.contentBase64) {
       const buf = Buffer.from(attachment.contentBase64, "base64");
-      res.setHeader("Content-Type", attachment.mimetype || "application/octet-stream");
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${path.basename(attachment.originalName || attachment.filename)}"`
-      );
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Type", mime);
+      res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
       return res.send(buf);
     }
 

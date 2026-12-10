@@ -109,6 +109,22 @@ exports.updateVisitorStatus = async (req, res, next) => {
       }
     }
 
+    const VALID_TRANSITIONS = {
+      expected: ["checked_in", "cancelled"],
+      checked_in: ["checked_out"],
+      checked_out: [],
+      cancelled: []
+    };
+
+    const allowedNext = VALID_TRANSITIONS[existing.status] || [];
+    if (!allowedNext.includes(status)) {
+      const error = new Error(
+        `Cannot change visitor pass from "${existing.status.replace("_", " ")}" to "${status.replace("_", " ")}"`
+      );
+      error.status = 400;
+      return next(error);
+    }
+
     const visitor = await Visitor.updateStatus(req.params.id, {
       status,
       actorId: req.user.userId

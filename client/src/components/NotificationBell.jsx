@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../context/NotificationContext";
 
 export default function NotificationBell() {
-  const { notifications, unreadCount, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, markAllAsRead, refreshNotifications } =
+    useNotifications();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const navigate = useNavigate();
@@ -19,12 +20,20 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
+  function handleToggle() {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next) refreshNotifications();
+      return next;
+    });
+  }
+
   return (
     <div className="notif-wrap" ref={wrapRef}>
       <button
         type="button"
         className="icon-btn"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={handleToggle}
         aria-label="Notifications"
       >
         <Bell size={18} />

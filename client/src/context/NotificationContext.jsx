@@ -51,6 +51,16 @@ export function NotificationProvider({ children }) {
     return () => socket.disconnect();
   }, [isAuthenticated, token]);
 
+  async function refreshNotifications() {
+    if (!isAuthenticated || !token) return;
+    await getNotifications()
+      .then((data) => {
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      })
+      .catch(() => {});
+  }
+
   async function markAllAsRead() {
     if (unreadCount === 0) return;
     setUnreadCount(0);
@@ -60,7 +70,13 @@ export function NotificationProvider({ children }) {
 
   return (
     <NotificationContext.Provider
-      value={{ notifications, unreadCount, liveBanner, markAllAsRead }}
+      value={{
+        notifications,
+        unreadCount,
+        liveBanner,
+        markAllAsRead,
+        refreshNotifications
+      }}
     >
       {children}
     </NotificationContext.Provider>

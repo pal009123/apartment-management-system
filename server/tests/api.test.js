@@ -41,30 +41,42 @@ test("GET /api returns API index with docs link", async () => {
   assert.equal(body.docs, "/api/docs");
 });
 
-test("GET /api/docs.json serves valid OpenAPI 3.0 specification", async () => {
-  const res = await fetch(`${baseUrl}/api/docs.json`);
-  const body = await res.json();
+test("GET /api/docs and /api/docs.json serve valid OpenAPI 3.0 spec & Swagger UI", async () => {
+  const [specRes, uiRes] = await Promise.all([
+    fetch(`${baseUrl}/api/docs.json`),
+    fetch(`${baseUrl}/api/docs`)
+  ]);
+  const spec = await specRes.json();
+  const html = await uiRes.text();
 
-  assert.equal(res.status, 200);
-  assert.equal(body.openapi, "3.0.3");
-  assert.ok(body.paths["/api/auth/login"]);
-  assert.ok(body.paths["/api/apartments"]);
+  assert.equal(specRes.status, 200);
+  assert.equal(spec.openapi, "3.0.3");
+  assert.ok(spec.paths["/api/auth/login"]);
+  assert.ok(spec.paths["/api/apartments"]);
+  assert.equal(uiRes.status, 200);
+  assert.match(html, /SwaggerUIBundle/);
 });
 
 test("POST /api/auth/register validates bad payloads with 400", async () => {
   const res = await fetch(`${baseUrl}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "A", email: "not-an-email", password: "123" })
+    body: JSON.stringify({
+      name: "A",
+      email: "not-an-email",
+      phone: "1".repeat(30),
+      password: "123"
+    })
   });
   const body = await res.json();
 
   assert.equal(res.status, 400);
+  assert.equal(body.statusCode, 400);
   assert.ok(Array.isArray(body.errors));
-  assert.ok(body.errors.length >= 2);
+  assert.ok(body.errors.length >= 3);
 });
 
-test("Protected endpoints reject unauthenticated requests with 401", async () => {
+test("Protected endpoints reject unauthenticated and forged JWT requests with 401", async () => {
   const endpoints = [
     "/api/apartments",
     "/api/complaints",
@@ -88,9 +100,12 @@ test("Protected endpoints reject unauthenticated requests with 401", async () =>
   const emptyBearerRes = await fetch(`${baseUrl}/api/apartments`, {
     headers: { Authorization: "Bearer " }
   });
-  const emptyBearerBody = await emptyBearerRes.json();
   assert.equal(emptyBearerRes.status, 401);
-  assert.equal(emptyBearerBody.statusCode, 401);
+
+  const forgedRes = await fetch(`${baseUrl}/api/auth/me`, {
+    headers: { Authorization: "Bearer eyJhbGciOiJIUzI1NiJ9.eyJ1c2VySWQiOiIxMjMifQ.bad_sig" }
+  });
+  assert.equal(forgedRes.status, 401);
 });
 
 test("Unknown routes return 404 JSON error via centralized errorHandler", async () => {

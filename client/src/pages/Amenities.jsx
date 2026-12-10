@@ -128,6 +128,7 @@ export default function Amenities() {
               <input
                 className="input"
                 type="date"
+                min={new Date().toISOString().slice(0, 10)}
                 value={form.bookingDate}
                 onChange={(e) => setForm({ ...form, bookingDate: e.target.value })}
                 required

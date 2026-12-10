@@ -51,6 +51,8 @@ export default function Register() {
             <label>Full Name</label>
             <input
               className="input"
+              minLength={2}
+              maxLength={60}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
@@ -70,6 +72,7 @@ export default function Register() {
             <label>Phone</label>
             <input
               className="input"
+              maxLength={20}
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="+91 98765 43210"

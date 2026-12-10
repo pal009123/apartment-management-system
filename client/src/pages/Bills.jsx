@@ -55,9 +55,11 @@ export default function Bills() {
         parkingFee: Number(form.parkingFee)
       });
       setMessage(
-        data.skippedUnits?.length
-          ? `${data.message} (Skipped existing: ${data.skippedUnits.join(", ")})`
-          : data.message
+        data.createdCount === 0
+          ? `No new bills generated (already billed: ${(data.skippedUnits || []).join(", ")})`
+          : data.skippedUnits?.length
+            ? `${data.message} (Skipped existing: ${data.skippedUnits.join(", ")})`
+            : data.message
       );
       setShowGenerate(false);
       await load();
