@@ -6,6 +6,7 @@ process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = process.env.JWT_SECRET || "test_jwt_secret";
 
 const app = require("../src/app");
+const { parseTimeSlotRange } = require("../src/models/AmenityBooking");
 
 let server;
 let baseUrl;
@@ -116,4 +117,19 @@ test("Unknown routes return 404 JSON error via centralized errorHandler", async 
   assert.equal(body.statusCode, 404);
   assert.equal(body.error, "Not Found");
   assert.match(body.message, /Route not found/);
+});
+
+test("parseTimeSlotRange normalizes whitespace and rejects invalid/reversed ranges", () => {
+  const norm = parseTimeSlotRange("18:00-20:00");
+  assert.equal(norm.canonical, "18:00 - 20:00");
+  assert.equal(norm.startMin, 1080);
+  assert.equal(norm.endMin, 1200);
+
+  const spaced = parseTimeSlotRange(" 07:00  -  09:00 ");
+  assert.equal(spaced.canonical, "07:00 - 09:00");
+
+  assert.equal(parseTimeSlotRange("20:00 - 18:00"), null);
+  assert.equal(parseTimeSlotRange("18:00 - 18:00"), null);
+  assert.equal(parseTimeSlotRange("25:00 - 26:00"), null);
+  assert.equal(parseTimeSlotRange("evening"), null);
 });

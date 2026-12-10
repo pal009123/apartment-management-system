@@ -1,5 +1,5 @@
 import { CalendarPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   cancelAmenityBooking,
   createAmenityBooking,
@@ -16,9 +16,15 @@ const TIME_SLOTS = [
   "20:00 - 22:00"
 ];
 
+function getLocalToday() {
+  return new Intl.DateTimeFormat("en-CA").format(new Date());
+}
+
 export default function Amenities() {
   const { user } = useAuth();
   const currentUserId = user?.id || user?._id;
+  const todayStr = getLocalToday();
+
   const [bookings, setBookings] = useState([]);
   const [filterAmenity, setFilterAmenity] = useState("");
   const [error, setError] = useState("");
@@ -26,16 +32,14 @@ export default function Amenities() {
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     amenity: "clubhouse",
-    bookingDate: new Date().toISOString().slice(0, 10),
+    bookingDate: todayStr,
     timeSlot: "18:00 - 20:00",
     notes: ""
   });
 
   async function load() {
     try {
-      const data = await getAmenityBookings(
-        filterAmenity ? { amenity: filterAmenity } : {}
-      );
+      const data = await getAmenityBookings();
       setBookings(data.bookings || []);
     } catch (err) {
       setError(err.response?.data?.message || "Failed to load bookings");
@@ -44,17 +48,42 @@ export default function Amenities() {
 
   useEffect(() => {
     load();
-  }, [filterAmenity]);
+  }, []);
+
+  const bookedSlotsForSelection = useMemo(() => {
+    const set = new Set();
+    for (const b of bookings) {
+      if (
+        b.status === "confirmed" &&
+        b.amenity === form.amenity &&
+        b.bookingDate === form.bookingDate
+      ) {
+        set.add(b.timeSlot);
+      }
+    }
+    return set;
+  }, [bookings, form.amenity, form.bookingDate]);
+
+  const isSelectedSlotBooked = bookedSlotsForSelection.has(form.timeSlot);
+
+  const visibleBookings = useMemo(() => {
+    if (!filterAmenity) return bookings;
+    return bookings.filter((b) => b.amenity === filterAmenity);
+  }, [bookings, filterAmenity]);
 
   async function handleBook(e) {
     e.preventDefault();
     setError("");
     setMessage("");
+    if (isSelectedSlotBooked) {
+      setError(`Slot ${form.timeSlot} on ${form.bookingDate} is already booked.`);
+      return;
+    }
     setSubmitting(true);
     try {
       await createAmenityBooking(form);
       setForm({ ...form, notes: "" });
-      setMessage("Amenity reservation confirmed.");
+      setMessage(`Confirmed ${form.amenity.replace("_", " ")} on ${form.bookingDate} (${form.timeSlot}).`);
       await load();
     } catch (err) {
       setError(err.response?.data?.message || "Slot booking failed");
@@ -128,7 +157,7 @@ export default function Amenities() {
               <input
                 className="input"
                 type="date"
-                min={new Date().toISOString().slice(0, 10)}
+                min={todayStr}
                 value={form.bookingDate}
                 onChange={(e) => setForm({ ...form, bookingDate: e.target.value })}
                 required
@@ -141,11 +170,14 @@ export default function Amenities() {
                 value={form.timeSlot}
                 onChange={(e) => setForm({ ...form, timeSlot: e.target.value })}
               >
-                {TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))}
+                {TIME_SLOTS.map((slot) => {
+                  const taken = bookedSlotsForSelection.has(slot);
+                  return (
+                    <option key={slot} value={slot} disabled={taken}>
+                      {slot} {taken ? "(Already Booked)" : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div className="field">
@@ -158,9 +190,43 @@ export default function Amenities() {
               />
             </div>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
+
+          <div className="row-gap" style={{ marginBottom: "0.85rem" }}>
+            <span className="muted" style={{ fontSize: "0.78rem" }}>
+              Availability for {form.amenity.replace("_", " ")} on {form.bookingDate}:
+            </span>
+            {TIME_SLOTS.map((slot) => {
+              const taken = bookedSlotsForSelection.has(slot);
+              return (
+                <button
+                  key={slot}
+                  type="button"
+                  disabled={taken}
+                  onClick={() => setForm({ ...form, timeSlot: slot })}
+                  className={`badge ${taken ? "badge-danger" : form.timeSlot === slot ? "badge-info" : "badge-success"}`}
+                  style={{
+                    border: "none",
+                    cursor: taken ? "not-allowed" : "pointer",
+                    opacity: taken ? 0.75 : 1
+                  }}
+                >
+                  {slot} {taken ? "• Booked" : "• Open"}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting || isSelectedSlotBooked}
+          >
             <CalendarPlus size={15} />
-            {submitting ? "Booking..." : "Confirm Reservation"}
+            {submitting
+              ? "Booking..."
+              : isSelectedSlotBooked
+                ? "Selected Slot Already Booked"
+                : "Confirm Reservation"}
           </button>
         </form>
       )}
@@ -170,7 +236,8 @@ export default function Amenities() {
           <thead>
             <tr>
               <th>Amenity</th>
-              <th>Date & Slot</th>
+              <th>Date</th>
+              <th>Time Slot</th>
               <th>Booked By</th>
               <th>Notes</th>
               <th>Status</th>
@@ -178,14 +245,14 @@ export default function Amenities() {
             </tr>
           </thead>
           <tbody>
-            {bookings.length === 0 ? (
+            {visibleBookings.length === 0 ? (
               <tr>
-                <td colSpan={6} className="muted">
+                <td colSpan={7} className="muted">
                   No amenity reservations found.
                 </td>
               </tr>
             ) : (
-              bookings.map((b) => {
+              visibleBookings.map((b) => {
                 const ownerId = b.bookedBy?._id || b.bookedBy;
                 const canCancel =
                   b.status === "confirmed" &&
@@ -197,8 +264,9 @@ export default function Amenities() {
                       {b.amenity.replace("_", " ")}
                     </td>
                     <td>
-                      {b.bookingDate} • {b.timeSlot}
+                      <strong>{b.bookingDate}</strong>
                     </td>
+                    <td>{b.timeSlot}</td>
                     <td>
                       {b.bookedBy?.name || "Resident"}
                       {b.apartment ? ` (${b.apartment.block}-${b.apartment.unitNumber})` : ""}
