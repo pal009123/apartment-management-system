@@ -1,0 +1,47 @@
+{
+  "name": "apartment-management-server",
+  "version": "1.0.0",
+  "description": "Backend REST API and Socket.IO server for Apartment Management System (Supabase PostgreSQL)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "seed": "node src/utils/seeder.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.1.0",
+    "axios": "^1.8.4",
+    "bcryptjs": "^3.0.2",
+    "compression": "^1.8.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-validator": "^7.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.0",
+    "pg": "^8.14.1",
+    "socket.io": "^4.8.1",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "winston": "^3.17.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  },
+  "keywords": [
+    "apartment-management",
+    "express",
+    "nodejs",
+    "supabase",
+    "postgresql",
+    "jwt",
+    "socket.io",
+    "swagger"
+  ],
+  "license": "ISC"
+}

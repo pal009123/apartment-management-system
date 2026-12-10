@@ -1,0 +1,190 @@
+{
+  "info": {
+    "name": "Apartment Management System API",
+    "_postman_id": "ams-collection-2026",
+    "description": "Complete REST API collection for Apartment Management System with JWT Auth, RBAC, Apartments, Complaints (Multer), Bills, Visitors, Amenities, Announcements, Weather & Health.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) pm.collectionVariables.set('token', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@skyline.com\",\n  \"password\": \"Skyline@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register Resident",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Kiran Rao\",\n  \"email\": \"kiran@skyline.com\",\n  \"phone\": \"+91 9876500001\",\n  \"password\": \"Skyline@123\",\n  \"residencyType\": \"owner\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Apartments",
+      "item": [
+        {
+          "name": "List Apartments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/apartments"
+          }
+        },
+        {
+          "name": "Create Apartment (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitNumber\": \"301\",\n  \"block\": \"C\",\n  \"floor\": 3,\n  \"bhkType\": \"3BHK\",\n  \"areaSqFt\": 1550,\n  \"monthlyMaintenance\": 4100,\n  \"parkingSlot\": \"P-C301\"\n}"
+            },
+            "url": "{{baseUrl}}/apartments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complaints",
+      "item": [
+        {
+          "name": "List Complaints",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/complaints"
+          }
+        },
+        {
+          "name": "Create Complaint (Multipart)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Elevator door sensor issue", "type": "text" },
+                { "key": "description", "value": "Block A lift door closes too fast.", "type": "text" },
+                { "key": "category", "value": "lift", "type": "text" },
+                { "key": "priority", "value": "high", "type": "text" }
+              ]
+            },
+            "url": "{{baseUrl}}/complaints"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bills",
+      "item": [
+        {
+          "name": "List Bills",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/bills"
+          }
+        },
+        {
+          "name": "Generate Monthly Bills (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingMonth\": \"2027-01\",\n  \"dueDate\": \"2027-01-20\",\n  \"waterCharge\": 350,\n  \"parkingFee\": 500\n}"
+            },
+            "url": "{{baseUrl}}/bills/generate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Visitors & Amenities & Weather",
+      "item": [
+        {
+          "name": "List Visitors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/visitors"
+          }
+        },
+        {
+          "name": "List Amenity Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/amenities"
+          }
+        },
+        {
+          "name": "Get Complex Weather",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/weather?city=Bengaluru"
+          }
+        }
+      ]
+    }
+  ]
+}

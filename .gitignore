@@ -1,0 +1,16 @@
+node_modules/
+server/node_modules/
+client/node_modules/
+client/dist/
+server/logs/*.log
+server/uploads/*
+!server/uploads/.gitkeep
+.env
+server/.env
+client/.env
+*.local
+.vercel
+Instagram Lite/
+server/uploads/receipts/
+server/uploads/complaints/*
+server/uploads/announcements/*
