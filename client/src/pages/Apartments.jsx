@@ -322,7 +322,7 @@ export default function Apartments() {
                       <select
                         className="select"
                         disabled={busyId === apt._id}
-                        value={apt.resident?._id || ""}
+                        value={apt.resident?.resident_id || apt.resident_id || ""}
                         onChange={(e) => handleAssign(apt, e.target.value)}
                       >
                         <option value="">Unassigned</option>

@@ -87,7 +87,7 @@ exports.generateBills = async (req, res, next) => {
       const bill = await MaintenanceBill.create({
         billNumber,
         apartmentId: apt.id,
-        residentId: apt.resident?._id || apt.resident || null,
+        residentId: apt.resident?.resident_id || apt.resident_id || apt.resident?._id || apt.resident || null,
         billingMonth,
         breakdown: {
           maintenanceFee,

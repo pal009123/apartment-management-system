@@ -13,12 +13,12 @@ function formatApartment(row) {
     monthlyMaintenance: Number(row.monthly_maintenance),
     status: row.status,
     parkingSlot: row.parking_slot,
+    resident_id: row.res_id || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     resident: row.res_id
       ? {
-          _id: row.res_id,
-          id: row.res_id,
+          resident_id: row.res_id,
           name: row.res_name,
           email: row.res_email,
           phone: row.res_phone,
